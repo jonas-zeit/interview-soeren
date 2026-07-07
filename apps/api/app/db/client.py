@@ -1,9 +1,8 @@
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
-import os
 
 import psycopg
-from psycopg.rows import dict_row
 
 
 def postgres_url() -> str:
@@ -11,6 +10,6 @@ def postgres_url() -> str:
 
 
 @contextmanager
-def get_connection(*, autocommit: bool = False) -> Iterator[psycopg.Connection]:
-    with psycopg.connect(postgres_url(), row_factory=dict_row, autocommit=autocommit) as conn:
+def get_connection(*, autocommit: bool = False) -> Iterator[psycopg.Connection[tuple[object, ...]]]:
+    with psycopg.connect(postgres_url(), autocommit=autocommit) as conn:
         yield conn

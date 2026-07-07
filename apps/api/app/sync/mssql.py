@@ -1,7 +1,7 @@
-from dataclasses import dataclass
 import os
 import re
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, cast
 
 import pymssql
 from sqlalchemy.engine import Connection
@@ -56,10 +56,10 @@ def sql_server_type_to_postgres(data_type: str) -> str:
     return "text"
 
 
-def connect_mssql() -> pymssql.Connection:
+def connect_mssql() -> Any:
     return pymssql.connect(
         server=os.getenv("MSSQL_HOST", "localhost"),
-        port=int(os.getenv("MSSQL_PORT", "1433")),
+        port=os.getenv("MSSQL_PORT", "1433"),
         user=os.getenv("MSSQL_USER", "sa"),
         password=os.getenv("MSSQL_PASSWORD", "Str0ng_Plant_Password!"),
         database=os.getenv("MSSQL_DATABASE", "PlantOps"),
@@ -78,7 +78,7 @@ def discover_mssql_tables() -> list[MssqlTableImport]:
                 ORDER BY TABLE_SCHEMA, TABLE_NAME
                 """
             )
-            rows = cursor.fetchall()
+            rows = cast(list[dict[str, Any]], cursor.fetchall())
 
     used_warehouse_tables: dict[str, int] = {}
     tables: list[MssqlTableImport] = []
@@ -117,9 +117,9 @@ def import_mssql_table(input: MssqlTableImport, pg_conn: Connection) -> dict[str
                 """,
                 (schema_name, table_name),
             )
-            columns = cursor.fetchall()
+            columns = cast(list[dict[str, Any]], cursor.fetchall())
             cursor.execute(f"SELECT * FROM {quote_mssql_table_name(input.remote_name)}")
-            rows = cursor.fetchall()
+            rows = cast(list[dict[str, Any]], cursor.fetchall())
 
     column_defs = ", ".join(
         f"{quote_identifier(column['columnName'])} {sql_server_type_to_postgres(column['dataType'])}" for column in columns

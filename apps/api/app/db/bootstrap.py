@@ -30,4 +30,4 @@ def render_schema_sql(schema_sql: str) -> str:
 def bootstrap_database() -> None:
     schema_sql = Path(__file__).with_name("schema.sql").read_text()
     with get_connection(autocommit=True) as conn:
-        conn.execute(render_schema_sql(schema_sql))
+        conn.execute(render_schema_sql(schema_sql).encode())

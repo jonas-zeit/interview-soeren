@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+*.egg-info/
+dist/
+.pdm-python
+pdm.lock
+
+# Node
+node_modules/
+.next/
+dist/
+
+# Misc
+.DS_Store
+*.log

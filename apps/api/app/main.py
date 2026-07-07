@@ -1,5 +1,6 @@
-from datetime import datetime, timezone
 import re
+from collections.abc import Mapping
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
@@ -55,7 +56,7 @@ def serialize_value(value: Any) -> Any:
     return value
 
 
-def serialize_row(row: dict[str, Any]) -> dict[str, Any]:
+def serialize_row(row: Mapping[str, Any]) -> dict[str, Any]:
     return {key: serialize_value(value) for key, value in row.items()}
 
 
@@ -147,7 +148,7 @@ def preview_derived_table_query(input: PreviewDerivedTableQueryInput) -> dict[st
         rows = conn.exec_driver_sql(f"SELECT * FROM ({query}) derived_preview LIMIT %s", (input.limit,)).mappings().all()
 
     columns = list(rows[0].keys()) if rows else []
-    return {"columns": columns, "rows": [serialize_row(row) for row in rows]}
+    return {"columns": columns, "rows": [serialize_row(dict(row)) for row in rows]}
 
 
 @app.get("/table-preview")
@@ -158,7 +159,7 @@ def table_preview(schemaName: str, tableName: str, limit: int = 25) -> dict[str,
         rows = conn.exec_driver_sql(f"SELECT * FROM {table_name} LIMIT %s", (input.limit,)).mappings().all()
 
     columns = list(rows[0].keys()) if rows else []
-    return {"columns": columns, "rows": [serialize_row(row) for row in rows]}
+    return {"columns": columns, "rows": [serialize_row(dict(row)) for row in rows]}
 
 
 @app.post("/run-sync")

@@ -12,10 +12,18 @@ dependencies = [
     "uvicorn[standard]>=0.35.0",
 ]
 
-[tool.pdm]
-distribution = false
+[dependency-groups]
+dev = [
+    "pyright>=1.1.0",
+    "ruff>=0.9.0",
+]
 
-[tool.pdm.scripts]
-dev = "uvicorn app.main:app --host 0.0.0.0 --port 4000 --reload"
-start = "uvicorn app.main:app --host 0.0.0.0 --port 4000"
-typecheck = "python -m compileall app"
+[tool.ruff]
+line-length = 130
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.pyright]
+pythonVersion = "3.11"
+typeCheckingMode = "standard"
