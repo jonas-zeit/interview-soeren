@@ -12,11 +12,12 @@ export type WarehouseTable = {
   latestFinishedAt: string | null;
 };
 
-export type SourceType = "mssql" | "s3";
+export type SourceType = "mssql" | "s3" | "postgres";
 
 export type MssqlConfig = { host: string; port: number; user: string; password: string; database: string };
 export type S3Config = { endpoint: string; bucket: string; prefix: string; access_key: string; secret_key: string; region: string };
-export type SourceConfig = MssqlConfig | S3Config;
+export type PostgresConfig = { host: string; port: number; user: string; password: string; database: string; db_schema: string };
+export type SourceConfig = MssqlConfig | S3Config | PostgresConfig;
 
 export type Source = {
   id: string;

@@ -80,6 +80,10 @@ def build_connector(source: Source) -> SourceConnector:
         from app.sources.mssql import MssqlConnector
 
         return MssqlConnector(config)  # type: ignore[arg-type]
+    if source.type == "postgres":
+        from app.sources.postgres import PostgresConnector
+
+        return PostgresConnector(config)  # type: ignore[arg-type]
     from app.sources.s3 import S3Connector
 
     return S3Connector(config)  # type: ignore[arg-type]
