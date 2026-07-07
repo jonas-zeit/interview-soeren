@@ -302,6 +302,26 @@ h3 {
   cursor: not-allowed;
 }
 
+.dangerButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid #b3271b;
+  border-radius: 8px;
+  background: #c02c1e;
+  color: #ffffff;
+  cursor: pointer;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.dangerButton:hover {
+  background: #a3241a;
+}
+
 .headerActions {
   display: flex;
   align-items: center;
@@ -511,6 +531,16 @@ th {
 .iconButton:hover {
   border-color: #7aa08e;
   color: #153d32;
+}
+
+.confirmModal {
+  width: min(440px, 100%);
+}
+
+.confirmMessage {
+  margin: 0 0 20px;
+  color: #40504c;
+  line-height: 1.55;
 }
 
 .modalForm {
