@@ -380,6 +380,12 @@ h3 {
   white-space: nowrap;
 }
 
+.warehouseButtonSource {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .warehouseButton:hover {
   border-color: #7aa08e;
 }

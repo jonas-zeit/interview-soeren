@@ -386,7 +386,14 @@ function WarehousePage() {
               >
                 <span className="warehouseButtonName">
                   <span>{table.tableName}</span>
-                  <span className="badge">{table.tableType === "derived" ? "derived" : (table.sourceName ?? "source")}</span>
+                  {table.tableType === "derived" ? (
+                    <span className="badge">derived</span>
+                  ) : (
+                    <span className="warehouseButtonSource">
+                      <span className="badge">{table.sourceType ?? "source"}</span>
+                      {table.sourceName ? <span className="rowMeta">{table.sourceName}</span> : null}
+                    </span>
+                  )}
                 </span>
                 <span>{table.rowCount} rows</span>
               </button>
