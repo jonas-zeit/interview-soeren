@@ -10,11 +10,14 @@ DROP TABLE IF EXISTS __WAREHOUSE_SCHEMA_IDENT__.machine_metrics;
 CREATE TABLE IF NOT EXISTS __APP_SCHEMA_IDENT__.sources (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL UNIQUE,
-  type text NOT NULL CHECK (type IN ('mssql', 's3')),
+  type text NOT NULL CHECK (type IN ('mssql', 's3', 'postgres')),
   config jsonb NOT NULL DEFAULT '{}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE __APP_SCHEMA_IDENT__.sources DROP CONSTRAINT IF EXISTS sources_type_check;
+ALTER TABLE __APP_SCHEMA_IDENT__.sources ADD CONSTRAINT sources_type_check CHECK (type IN ('mssql', 's3', 'postgres'));
 
 CREATE TABLE IF NOT EXISTS __APP_SCHEMA_IDENT__.sync_runs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -106,3 +109,18 @@ FROM __APP_SCHEMA_IDENT__.sync_runs sr
 WHERE sr.status = 'succeeded'
 ORDER BY sr.warehouse_schema, sr.warehouse_table, sr.finished_at DESC NULLS LAST, sr.created_at DESC
 ON CONFLICT (warehouse_schema, warehouse_table) DO NOTHING;
+
+CREATE SCHEMA IF NOT EXISTS demo_source;
+DROP TABLE IF EXISTS demo_source.regional_sales;
+CREATE TABLE demo_source.regional_sales (
+  id integer PRIMARY KEY,
+  region text NOT NULL,
+  product text NOT NULL,
+  revenue numeric NOT NULL
+);
+INSERT INTO demo_source.regional_sales (id, region, product, revenue) VALUES
+  (1, 'North', 'i4 eDrive40', 82000),
+  (2, 'South', 'iX xDrive50', 95000),
+  (3, 'East', '330e Touring', 61000),
+  (4, 'West', 'M3 Competition', 88000),
+  (5, 'Central', 'i5 M60', 73000);

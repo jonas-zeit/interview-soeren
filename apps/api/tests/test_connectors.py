@@ -32,3 +32,14 @@ def test_sql_server_type_mapping():
     assert sql_server_type_to_postgres("NVARCHAR") == "text"
     assert sql_server_type_to_postgres("bit") == "boolean"
     assert sql_server_type_to_postgres("datetime2") == "timestamptz"
+
+
+def test_postgres_type_passthrough_and_fallback():
+    from app.sources.postgres import postgres_type
+
+    assert postgres_type("integer") == "integer"
+    assert postgres_type("numeric") == "numeric"
+    assert postgres_type("text") == "text"
+    assert postgres_type("timestamp with time zone") == "timestamp with time zone"
+    assert postgres_type("USER-DEFINED") == "text"
+    assert postgres_type("ARRAY") == "text"
