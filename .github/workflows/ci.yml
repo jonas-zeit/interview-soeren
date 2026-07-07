@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend (lint, types, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start infrastructure and seed
+        run: |
+          docker compose up -d --wait postgres mssql minio
+          docker compose run --rm seed
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Sync dependencies
+        working-directory: apps/api
+        run: uv sync
+
+      - name: Lint (ruff)
+        working-directory: apps/api
+        run: uv run ruff check app/ tests/
+
+      - name: Type check (pyright)
+        working-directory: apps/api
+        run: uv run pyright app/ tests/
+
+      - name: Tests (pytest, incl. source-to-warehouse parity)
+        working-directory: apps/api
+        run: uv run pytest tests/ -v
+
+  frontend:
+    name: Frontend (types)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Type check (tsc)
+        working-directory: apps/web
+        run: bun run typecheck
+
+  file-length:
+    name: File length (max 500 lines)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enforce max file length
+        run: |
+          max=500
+          status=0
+          for file in $(git ls-files '*.py' '*.ts' '*.tsx' ':(exclude)apps/web/dist'); do
+            lines=$(wc -l < "$file")
+            if [ "$lines" -gt "$max" ]; then
+              echo "::error file=$file::$file has $lines lines (max $max)"
+              status=1
+            fi
+          done
+          if [ "$status" -eq 0 ]; then echo "All source files are within $max lines."; fi
+          exit $status
