@@ -380,6 +380,12 @@ h3 {
   white-space: nowrap;
 }
 
+.warehouseButtonSource {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .warehouseButton:hover {
   border-color: #7aa08e;
 }
@@ -579,6 +585,55 @@ th {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.sourceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.sourceCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #d1dad6;
+  border-radius: 8px;
+  background: #fbfcfb;
+}
+
+.sourceCardHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.sourceCardTitle {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.sourceCardTitle div {
+  display: flex;
+  flex-direction: column;
+}
+
+.sourceCardMeta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sourceCardActions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.sourceCardActions .primaryButton {
+  flex: 1;
 }
 
 @media (max-width: 980px) {

@@ -6,8 +6,26 @@ export type WarehouseTable = {
   tableType: "source" | "derived";
   rowCount: number;
   remoteName: string | null;
+  sourceName: string | null;
+  sourceType: string | null;
   latestStatus: string | null;
   latestFinishedAt: string | null;
+};
+
+export type SourceType = "mssql" | "s3";
+
+export type MssqlConfig = { host: string; port: number; user: string; password: string; database: string };
+export type S3Config = { endpoint: string; bucket: string; prefix: string; access_key: string; secret_key: string; region: string };
+export type SourceConfig = MssqlConfig | S3Config;
+
+export type Source = {
+  id: string;
+  name: string;
+  type: SourceType;
+  config: SourceConfig;
+  tableCount: number;
+  latestStatus: string | null;
+  lastSyncedAt: string | null;
 };
 
 export type TablePreview = {
@@ -56,9 +74,12 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
-  runSync: (input: { force?: boolean }) =>
-    request<unknown[]>("/run-sync", {
-      method: "POST",
-      body: JSON.stringify(input),
-    }),
+  sources: () => request<Source[]>("/sources"),
+  createSource: (input: { name: string; type: SourceType; config: SourceConfig }) =>
+    request<Source>("/sources", { method: "POST", body: JSON.stringify(input) }),
+  updateSource: (id: string, input: { name?: string; config?: SourceConfig }) =>
+    request<Source>(`/sources/${id}`, { method: "PATCH", body: JSON.stringify(input) }),
+  deleteSource: (id: string) => request<void>(`/sources/${id}`, { method: "DELETE" }),
+  syncSource: (id: string, force?: boolean) =>
+    request<unknown[]>(`/sources/${id}/sync`, { method: "POST", body: JSON.stringify({ force }) }),
 };
