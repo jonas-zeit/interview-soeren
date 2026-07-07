@@ -3,10 +3,11 @@ from typing import Any, cast
 import pymssql
 from sqlalchemy.engine import Connection
 
-from app.constants import WAREHOUSE_SCHEMA
+from app.constants import SOURCE_QUERY_TIMEOUT_SECONDS, WAREHOUSE_SCHEMA
 from app.sources.base import (
     DiscoveredTable,
     ImportResult,
+    enforce_row_cap,
     to_snake_identifier,
     write_warehouse_table,
 )
@@ -51,6 +52,7 @@ class MssqlConnector:
             password=self.config.password,
             database=self.config.database,
             as_dict=True,
+            timeout=SOURCE_QUERY_TIMEOUT_SECONDS,
         )
 
     def discover(self) -> list[DiscoveredTable]:
@@ -91,6 +93,8 @@ class MssqlConnector:
                 (schema_name, table_name),
             )
             columns = cast(list[dict[str, Any]], cursor.fetchall())
+            cursor.execute(f"SELECT COUNT(*) AS n FROM {quote_mssql_table_name(table.remote_name)}")
+            enforce_row_cap(cast(dict[str, Any], cursor.fetchone())["n"], table.remote_name)
             cursor.execute(f"SELECT * FROM {quote_mssql_table_name(table.remote_name)}")
             source_rows = cast(list[dict[str, Any]], cursor.fetchall())
 

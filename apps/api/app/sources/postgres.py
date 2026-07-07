@@ -3,10 +3,11 @@ from typing import Any, cast
 import psycopg
 from sqlalchemy.engine import Connection
 
-from app.constants import WAREHOUSE_SCHEMA
+from app.constants import SOURCE_QUERY_TIMEOUT_SECONDS, WAREHOUSE_SCHEMA
 from app.sources.base import (
     DiscoveredTable,
     ImportResult,
+    enforce_row_cap,
     quote_identifier,
     to_snake_identifier,
     write_warehouse_table,
@@ -50,6 +51,7 @@ class PostgresConnector:
             user=self.config.user,
             password=self.config.password,
             dbname=self.config.database,
+            options=f"-c statement_timeout={SOURCE_QUERY_TIMEOUT_SECONDS * 1000}",
         )
 
     def discover(self) -> list[DiscoveredTable]:
@@ -84,7 +86,10 @@ class PostgresConnector:
                 (schema_name, table_name),
             )
             columns = cast(list[tuple[str, str]], cursor.fetchall())
-            cursor.execute(f"SELECT * FROM {quote_identifier(schema_name)}.{quote_identifier(table_name)}")
+            qualified = f"{quote_identifier(schema_name)}.{quote_identifier(table_name)}"
+            cursor.execute(f"SELECT COUNT(*) FROM {qualified}")
+            enforce_row_cap(cast(tuple[int], cursor.fetchone())[0], table.remote_name)
+            cursor.execute(f"SELECT * FROM {qualified}")
             rows: list[tuple[object, ...]] = [tuple(row) for row in cursor.fetchall()]
 
         pg_columns = [(name, postgres_type(data_type)) for name, data_type in columns]
