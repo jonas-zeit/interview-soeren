@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Boxes, Database, Pencil, Plus, RefreshCw, X } from "lucide-react";
 import { api, type MssqlConfig, type PostgresConfig, type S3Config, type Source, type SourceConfig, type SourceType } from "./api";
-import { Notification, PageHeader, formatDate, statusClass } from "./ui";
+import { ConfirmDialog, Notification, PageHeader, formatDate, statusClass } from "./ui";
 
 const EMPTY_MSSQL: MssqlConfig = { host: "localhost", port: 1433, user: "sa", password: "", database: "" };
 const EMPTY_S3: S3Config = { endpoint: "http://localhost:9000", bucket: "", prefix: "", access_key: "minioadmin", secret_key: "minioadmin", region: "eu-central-1" };
@@ -24,6 +24,7 @@ function sourceSubtitle(source: Source): string {
 export function SourcesPage() {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<Source | "new" | null>(null);
+  const [deleting, setDeleting] = useState<Source | null>(null);
   const [notification, setNotification] = useState<string | null>(null);
   const sources = useQuery({ queryKey: ["sources"], queryFn: api.sources });
 
@@ -64,9 +65,7 @@ export function SourcesPage() {
             syncing={syncSource.isPending && syncSource.variables === source.id}
             onSync={() => syncSource.mutate(source.id)}
             onEdit={() => setEditing(source)}
-            onDelete={() => {
-              if (window.confirm(`Delete source "${source.name}"?`)) deleteSource.mutate(source.id);
-            }}
+            onDelete={() => setDeleting(source)}
           />
         ))}
         {rows.length === 0 && !sources.isLoading ? <p className="muted">No sources yet. Add one to get started.</p> : null}
@@ -81,6 +80,19 @@ export function SourcesPage() {
             await invalidate();
           }}
           onError={setNotification}
+        />
+      ) : null}
+
+      {deleting ? (
+        <ConfirmDialog
+          title="Delete source"
+          message={`Delete source "${deleting.name}"? This removes its sync history but leaves already-synced warehouse tables in place.`}
+          confirmLabel="Delete"
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => {
+            deleteSource.mutate(deleting.id);
+            setDeleting(null);
+          }}
         />
       ) : null}
     </div>

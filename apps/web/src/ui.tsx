@@ -38,6 +38,42 @@ export function PageHeader(props: { title: string; subtitle: string }) {
   );
 }
 
+export function ConfirmDialog(props: {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="modalOverlay" role="presentation" onClick={props.onCancel}>
+      <div
+        className="modal confirmModal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="modalHeader">
+          <h2 id="confirm-title">{props.title}</h2>
+          <button className="iconButton" aria-label="Close" onClick={props.onCancel}>
+            <X size={18} />
+          </button>
+        </div>
+        <p className="confirmMessage">{props.message}</p>
+        <div className="modalActions">
+          <button type="button" className="secondaryButton" onClick={props.onCancel}>
+            Cancel
+          </button>
+          <button type="button" className="dangerButton" onClick={props.onConfirm}>
+            {props.confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Panel(props: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="panel">
