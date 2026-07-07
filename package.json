@@ -1,0 +1,21 @@
+{
+  "name": "backend-interview",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/web",
+    "packages/*",
+    "seed"
+  ],
+  "scripts": {
+    "dev": "sh -c 'trap \"kill 0\" EXIT; (cd apps/api && pdm run dev) & bun --cwd apps/web dev'",
+    "dev:api": "cd apps/api && pdm run dev",
+    "dev:web": "bun --cwd apps/web dev",
+    "typecheck": "(cd apps/api && pdm run typecheck) && bun --cwd apps/web typecheck && bun --cwd packages/shared typecheck && bun --cwd seed typecheck",
+    "compose:up": "docker compose up -d postgres mssql minio seed",
+    "compose:down": "docker compose down -v"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}
