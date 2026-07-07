@@ -4,8 +4,10 @@ version = "0.1.0"
 description = "Python API for the backend interview data platform"
 requires-python = ">=3.11"
 dependencies = [
+    "boto3>=1.43.41",
     "fastapi>=0.115.14",
     "psycopg[binary]>=3.2.9",
+    "pyarrow>=24.0.0",
     "pydantic>=2.11.7",
     "pymssql>=2.3.7",
     "sqlalchemy>=2.0.41",
@@ -15,6 +17,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pyright>=1.1.0",
+    "pytest>=9.1.1",
     "ruff>=0.9.0",
 ]
 
