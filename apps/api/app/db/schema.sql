@@ -7,22 +7,14 @@ DROP TABLE IF EXISTS __WAREHOUSE_SCHEMA_IDENT__.line_events;
 DROP TABLE IF EXISTS __WAREHOUSE_SCHEMA_IDENT__.quality_checks;
 DROP TABLE IF EXISTS __WAREHOUSE_SCHEMA_IDENT__.machine_metrics;
 
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1
-    FROM information_schema.columns
-    WHERE table_schema = __APP_SCHEMA_LITERAL__
-      AND table_name = 'sync_runs'
-      AND column_name = 'source_table_id'
-  ) THEN
-    DROP TABLE IF EXISTS __APP_SCHEMA_IDENT__.quality_failures;
-    DROP TABLE IF EXISTS __APP_SCHEMA_IDENT__.quality_rules;
-    DROP TABLE IF EXISTS __APP_SCHEMA_IDENT__.sync_runs;
-    DROP TABLE IF EXISTS __APP_SCHEMA_IDENT__.source_tables;
-    DROP TABLE IF EXISTS __APP_SCHEMA_IDENT__.sources;
-  END IF;
-END $$;
+CREATE TABLE IF NOT EXISTS __APP_SCHEMA_IDENT__.sources (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL UNIQUE,
+  type text NOT NULL CHECK (type IN ('mssql', 's3')),
+  config jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
 
 CREATE TABLE IF NOT EXISTS __APP_SCHEMA_IDENT__.sync_runs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -39,6 +31,9 @@ CREATE TABLE IF NOT EXISTS __APP_SCHEMA_IDENT__.sync_runs (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE __APP_SCHEMA_IDENT__.sync_runs
+  ADD COLUMN IF NOT EXISTS source_id uuid REFERENCES __APP_SCHEMA_IDENT__.sources(id) ON DELETE CASCADE;
+
 CREATE TABLE IF NOT EXISTS __APP_SCHEMA_IDENT__.warehouse_tables (
   warehouse_schema text NOT NULL DEFAULT __WAREHOUSE_SCHEMA_LITERAL__,
   warehouse_table text NOT NULL,
@@ -54,6 +49,9 @@ CREATE TABLE IF NOT EXISTS __APP_SCHEMA_IDENT__.warehouse_tables (
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (warehouse_schema, warehouse_table)
 );
+
+ALTER TABLE __APP_SCHEMA_IDENT__.warehouse_tables
+  ADD COLUMN IF NOT EXISTS source_id uuid REFERENCES __APP_SCHEMA_IDENT__.sources(id) ON DELETE SET NULL;
 
 ALTER TABLE __APP_SCHEMA_IDENT__.warehouse_tables
   ADD COLUMN IF NOT EXISTS table_type text NOT NULL DEFAULT 'source',

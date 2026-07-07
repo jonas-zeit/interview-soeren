@@ -1,6 +1,6 @@
 import re
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
@@ -9,14 +9,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.db.bootstrap import bootstrap_database
-from app.db.orm import SyncRun, WarehouseTable, engine, get_session
-from app.sync.mssql import discover_mssql_tables, import_mssql_table
+from app.db.orm import Source, WarehouseTable, engine, get_session
+from app.sources.routes import router as sources_router
+from app.sources.service import seed_default_sources
 
 IDENTIFIER_PATTERN = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
-
-
-class RunSyncInput(BaseModel):
-    force: bool | None = None
 
 
 class TablePreviewInput(BaseModel):
@@ -60,49 +57,6 @@ def serialize_row(row: Mapping[str, Any]) -> dict[str, Any]:
     return {key: serialize_value(value) for key, value in row.items()}
 
 
-def record_warehouse_catalog(session, run: SyncRun) -> None:
-    attempted_at = run.finished_at or datetime.now(timezone.utc)
-    warehouse_table = session.get(WarehouseTable, (run.warehouse_schema, run.warehouse_table))
-    if warehouse_table is None:
-        warehouse_table = WarehouseTable(
-            warehouse_schema=run.warehouse_schema,
-            warehouse_table=run.warehouse_table,
-            table_type="source",
-            remote_name=run.remote_name,
-            row_count=0,
-            latest_status=run.status,
-        )
-        session.add(warehouse_table)
-
-    warehouse_table.table_type = "source"
-    warehouse_table.remote_name = run.remote_name
-    warehouse_table.latest_status = run.status
-    warehouse_table.latest_sync_run_id = run.id
-    warehouse_table.last_attempted_at = attempted_at
-    warehouse_table.updated_at = datetime.now(timezone.utc)
-
-    if run.status == "succeeded":
-        warehouse_table.row_count = run.rows_written
-        warehouse_table.last_synced_at = attempted_at
-
-
-def format_sync_run(row: SyncRun) -> dict[str, Any]:
-    return {
-        "id": str(row.id),
-        "remoteName": row.remote_name,
-        "warehouseSchema": row.warehouse_schema,
-        "warehouseTable": row.warehouse_table,
-        "status": row.status,
-        "startedAt": serialize_value(row.started_at),
-        "finishedAt": serialize_value(row.finished_at),
-        "rowsRead": row.rows_read,
-        "rowsWritten": row.rows_written,
-        "error": row.error,
-        "logs": row.logs,
-        "createdAt": serialize_value(row.created_at),
-    }
-
-
 app = FastAPI(title="Backend Interview API")
 app.add_middleware(
     CORSMiddleware,
@@ -110,11 +64,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(sources_router)
 
 
 @app.on_event("startup")
 def on_startup() -> None:
     bootstrap_database()
+    seed_default_sources()
 
 
 @app.post("/create-table")
@@ -125,19 +81,25 @@ def create_table(_: CreateTableInput) -> None:
 @app.get("/warehouse-tables")
 def warehouse_tables() -> list[dict[str, Any]]:
     with get_session() as session:
-        rows = session.scalars(select(WarehouseTable).order_by(WarehouseTable.warehouse_table.asc())).all()
+        rows = session.execute(
+            select(WarehouseTable, Source.name, Source.type)
+            .outerjoin(Source, WarehouseTable.source_id == Source.id)
+            .order_by(WarehouseTable.warehouse_table.asc())
+        ).all()
 
     return [
         {
-            "schemaName": row.warehouse_schema,
-            "tableName": row.warehouse_table,
-            "tableType": row.table_type,
-            "rowCount": row.row_count,
-            "remoteName": row.remote_name,
-            "latestStatus": row.latest_status,
-            "latestFinishedAt": serialize_value(row.last_attempted_at),
+            "schemaName": table.warehouse_schema,
+            "tableName": table.warehouse_table,
+            "tableType": table.table_type,
+            "rowCount": table.row_count,
+            "remoteName": table.remote_name,
+            "sourceName": source_name,
+            "sourceType": source_type,
+            "latestStatus": table.latest_status,
+            "latestFinishedAt": serialize_value(table.last_attempted_at),
         }
-        for row in rows
+        for table, source_name, source_type in rows
     ]
 
 
@@ -160,52 +122,3 @@ def table_preview(schemaName: str, tableName: str, limit: int = 25) -> dict[str,
 
     columns = list(rows[0].keys()) if rows else []
     return {"columns": columns, "rows": [serialize_row(dict(row)) for row in rows]}
-
-
-@app.post("/run-sync")
-def run_sync(input: RunSyncInput | None = None) -> list[dict[str, Any]]:
-    payload = input or RunSyncInput()
-    runs: list[dict[str, Any]] = []
-    mssql_tables = discover_mssql_tables()
-
-    with get_session() as session:
-        for table in mssql_tables:
-            run = SyncRun(
-                remote_name=table.remote_name,
-                warehouse_schema=table.warehouse_schema,
-                warehouse_table=table.warehouse_table,
-                status="running",
-                started_at=datetime.now(timezone.utc),
-                logs=["MSSQL sync started"],
-            )
-            session.add(run)
-            session.commit()
-            session.refresh(run)
-
-            try:
-                result = import_mssql_table(table, session.connection())
-                run.status = "succeeded"
-                run.finished_at = datetime.now(timezone.utc)
-                run.rows_read = result["rows_read"]
-                run.rows_written = result["rows_written"]
-                run.logs = ["MSSQL sync started", *result["logs"], "MSSQL sync succeeded"]
-                record_warehouse_catalog(session, run)
-                session.commit()
-                runs.append(format_sync_run(run))
-            except Exception as error:
-                session.rollback()
-                run = session.get(SyncRun, run.id)
-                if run is None:
-                    raise
-                message = str(error) or "Unknown sync error"
-                run.status = "failed"
-                run.finished_at = datetime.now(timezone.utc)
-                run.error = message
-                run.logs = ["MSSQL sync started", message]
-                record_warehouse_catalog(session, run)
-                session.commit()
-                runs.append(format_sync_run(run))
-                if not payload.force:
-                    break
-
-    return runs
