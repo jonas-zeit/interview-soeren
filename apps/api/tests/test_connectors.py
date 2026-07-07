@@ -1,6 +1,8 @@
 import pyarrow as pa
+import pytest
 
-from app.sources.base import to_snake_identifier
+from app.constants import MAX_SYNC_ROWS
+from app.sources.base import enforce_row_cap, to_snake_identifier
 from app.sources.mssql import sql_server_type_to_postgres
 from app.sources.s3 import arrow_type_to_postgres, dataset_of
 from app.sources.schemas import S3Config
@@ -43,3 +45,9 @@ def test_postgres_type_passthrough_and_fallback():
     assert postgres_type("timestamp with time zone") == "timestamp with time zone"
     assert postgres_type("USER-DEFINED") == "text"
     assert postgres_type("ARRAY") == "text"
+
+
+def test_enforce_row_cap():
+    enforce_row_cap(MAX_SYNC_ROWS, "src.small")
+    with pytest.raises(ValueError, match="row sync cap"):
+        enforce_row_cap(MAX_SYNC_ROWS + 1, "src.huge")

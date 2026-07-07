@@ -4,10 +4,20 @@ from typing import Protocol
 
 from sqlalchemy.engine import Connection
 
+from app.constants import MAX_SYNC_ROWS
 from app.db.orm import Source
 from app.sources.schemas import parse_config
 
 IDENTIFIER_PATTERN = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
+
+
+def enforce_row_cap(row_count: int, remote_name: str) -> None:
+    """Raise if a source table exceeds MAX_SYNC_ROWS, before its rows are materialized."""
+    if row_count > MAX_SYNC_ROWS:
+        raise ValueError(
+            f"{remote_name} has {row_count} rows, exceeding the {MAX_SYNC_ROWS} row sync cap. "
+            "Narrow the source or raise MAX_SYNC_ROWS."
+        )
 
 
 @dataclass(frozen=True)

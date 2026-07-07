@@ -7,7 +7,7 @@ from botocore.config import Config as BotoConfig
 from sqlalchemy.engine import Connection
 
 from app.constants import WAREHOUSE_SCHEMA
-from app.sources.base import DiscoveredTable, ImportResult, to_snake_identifier, write_warehouse_table
+from app.sources.base import DiscoveredTable, ImportResult, enforce_row_cap, to_snake_identifier, write_warehouse_table
 from app.sources.schemas import S3Config
 
 
@@ -82,6 +82,7 @@ class S3Connector:
             write_warehouse_table(pg_conn, WAREHOUSE_SCHEMA, table.warehouse_table, [("_empty", "text")], [])
             return ImportResult(rows_read=0, rows_written=0, logs=[f"No parquet files under {table.remote_name}"])
 
+        enforce_row_cap(combined.num_rows, table.remote_name)
         columns = [(field.name, arrow_type_to_postgres(field.type)) for field in combined.schema]
         pydict = combined.to_pylist()
         rows: list[tuple[object, ...]] = [tuple(cast(dict, row).get(name) for name, _ in columns) for row in pydict]
